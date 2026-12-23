@@ -715,7 +715,6 @@
       line.computeLineDistances();
       sunArcGroup.add(line);
 
-      // Titik penanda jam utama
       [8, 10, 12, 14, 16, 17].forEach(h => {
         const alt = 90 - Math.abs(h - 12) * 15;
         const altRad = degToRad(alt);
@@ -770,14 +769,20 @@
         obj.traverse(child => {
           if (child.geometry) child.geometry.dispose();
           if (!skipMat && child.material) {
-            if (Array.isArray(child.material)) child.material.forEach(m => { if (m.map && m.map !== louverTexture) m.map.dispose(); m.dispose(); });
-            else { if (child.material.map && child.material.map !== louverTexture) child.material.map.dispose(); child.material.dispose(); }
+            if (Array.isArray(child.material)) {
+              child.material.forEach(m => {
+                if (m.map && m.map !== louverTexture) m.map.dispose();
+                m.dispose();
+              });
+            } else {
+              if (child.material.map && child.material.map !== louverTexture) child.material.map.dispose();
+              child.material.dispose();
+            }
           }
         });
       }
     }
 
-    // Tekstur metal berlubang (perforated) terinspirasi foto fasad
     function createPerforatedTexture(baseHex, perforated) {
       const size = 128;
       const canvas = document.createElement('canvas');
@@ -785,7 +790,6 @@
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, size, size);
 
-      // Gradien halus metal anodized
       const grad = ctx.createLinearGradient(0, 0, size, size);
       grad.addColorStop(0, baseHex);
       grad.addColorStop(0.5, baseHex);
@@ -837,13 +841,12 @@
       }
     }
 
-    // Skala UV supaya lubang perforasi tetap bulat proporsional
     function scaleBoxUVs(geo, w, h, d, tileSize = 0.28) {
       const uv = geo.attributes.uv;
       const sizes = [
-        [d, h], [d, h], // +x, -x
-        [w, d], [w, d], // +y, -y
-        [w, h], [w, h], // +z, -z
+        [d, h], [d, h],
+        [w, d], [w, d],
+        [w, h], [w, h],
       ];
       for (let f = 0; f < 6; f++) {
         const [sw, sh] = sizes[f];
@@ -855,7 +858,6 @@
       uv.needsUpdate = true;
     }
 
-    // Membangun ruang kelas GKU 2 (cutaway + meja + papan tulis + lampu LED)
     function rebuildRoom() {
       disposeGroup(roomGroup);
       disposeGroup(lampsGroup);
@@ -867,7 +869,6 @@
       const sillY = Math.max(0.15, Math.min(0.9, t - hWin - 0.25));
       currentWinMeta = { w: wWin, h: hWin, sillY, p, l, t };
 
-      // Lantai solid ruang kelas
       const floor = new THREE.Mesh(
         new THREE.BoxGeometry(p, 0.2, l),
         new THREE.MeshStandardMaterial({ color: '#e2e0da', roughness: 0.78 })
@@ -877,11 +878,9 @@
       floor.castShadow = true;
       roomGroup.add(floor);
 
-      // Material dinding fasad depan (terbuka kaca)
       const extWallMat = new THREE.MeshStandardMaterial({ color: '#edeae4', roughness: 0.85 });
       const frontZ = l / 2 - WALL_THICK / 2;
 
-      // 4 bagian dinding di sekeliling bukaan jendela
       const leftW = (p - wWin) / 2;
       if (leftW > 0.01) {
         const mL = new THREE.Mesh(new THREE.BoxGeometry(leftW, t, WALL_THICK), extWallMat);
@@ -907,7 +906,6 @@
         roomGroup.add(mTop);
       }
 
-      // Kaca bening & kusen aluminium
       const glass = new THREE.Mesh(
         new THREE.BoxGeometry(wWin, hWin, 0.03),
         new THREE.MeshStandardMaterial({
@@ -933,7 +931,6 @@
         roomGroup.add(mul);
       }
 
-      // Dinding belakang, kiri, kanan & plafon: BackSide (cutaway saat dilihat dari luar, tetapi tetap casting bayangan!)
       const cutawayMat = new THREE.MeshStandardMaterial({
         color: '#f5f2eb', roughness: 0.9, side: THREE.BackSide, shadowSide: THREE.DoubleSide
       });
@@ -960,7 +957,6 @@
       ceiling.castShadow = true; ceiling.receiveShadow = true;
       roomGroup.add(ceiling);
 
-      // Garis tepi cutaway tipis agar bentuk ruangan selalu jelas
       const edgeBox = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.BoxGeometry(p, t, l)),
         new THREE.LineBasicMaterial({ color: '#475569', transparent: true, opacity: 0.35 })
@@ -968,7 +964,6 @@
       edgeBox.position.set(0, t / 2, 0);
       roomGroup.add(edgeBox);
 
-      // Papan tulis di dinding kiri
       const board = new THREE.Mesh(
         new THREE.BoxGeometry(0.06, 1.35, Math.min(5.2, l * 0.5)),
         new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 })
@@ -976,7 +971,6 @@
       board.position.set(-p / 2 + 0.05, 1.65, 0);
       roomGroup.add(board);
 
-      // Meja belajar mahasiswa (supaya kelihatan jelas jatuhnya garis bayangan kisi)
       const deskMat = new THREE.MeshStandardMaterial({ color: '#c49a6c', roughness: 0.7 });
       const legMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.6 });
       const rowsZ = Math.max(2, Math.floor((l - 3.0) / 2.2));
@@ -999,7 +993,6 @@
         }
       }
 
-      // Lampu plafon LED (otomatis nyala/mati sesuai hasil N_lampu Python)
       const nLamp = Math.max(0, state.nTerpasang);
       if (nLamp > 0) {
         const lCols = Math.ceil(Math.sqrt(nLamp * (p / l)));
@@ -1024,7 +1017,6 @@
       buildingGroup.rotation.y = degToRad(180 - ORIENTASI_DEG[state.orientasi]);
     }
 
-    // Membangun bilah kisi Horizontal / Vertical + rangka baja penyangga
     function rebuildLouvers() {
       disposeGroup(louversGroup, true);
       if (state.tipe === 'none') return;
@@ -1043,7 +1035,6 @@
         const nBilah = Math.ceil(hWin / s);
         const slatW = wWin + 0.16;
 
-        // Rangka vertikal penyangga kiri-tengah-kanan
         const supports = Math.max(2, Math.round(wWin / 3.2) + 1);
         for (let i = 0; i < supports; i++) {
           const sx = -wWin / 2 + (wWin * i) / (supports - 1);
@@ -1053,7 +1044,6 @@
           louversGroup.add(rail);
         }
 
-        // Bilah mendatar dari ambang atas ke bawah
         for (let i = 0; i < nBilah; i++) {
           const baseY = sillY + hWin - i * s;
           const geo = new THREE.BoxGeometry(slatW, slatThick, d);
@@ -1073,7 +1063,6 @@
         const nBilah = Math.ceil(wWin / s);
         const slatH = hWin + 0.14;
 
-        // Rel horizontal atas & bawah penyangga bilah tegak
         const railTop = new THREE.Mesh(new THREE.BoxGeometry(wWin + 0.2, 0.07, 0.12), steelMat);
         railTop.position.set(0, sillY + hWin + 0.04, railBaseZ - 0.02);
         railTop.castShadow = true;
@@ -1081,7 +1070,6 @@
         railBot.position.y = sillY - 0.04;
         louversGroup.add(railTop, railBot);
 
-        // Bilah tegak dari kiri ke kanan
         for (let i = 0; i < nBilah; i++) {
           const baseX = -wWin / 2 + i * s;
           const geo = new THREE.BoxGeometry(slatThick, slatH, d);
@@ -1100,11 +1088,9 @@
       }
     }
 
-    // Membangun sinar matahari 3D (terblokir kisi = oranye; masuk kelas = kuning emas)
     function updateSunAndRays() {
       const h = state.jamFloat;
       const alt = 90 - Math.abs(h - 12) * 15;
-      const azm = h <= 12 ? 90 : 270;
       const altRad = degToRad(alt);
       const dirSign = h <= 12 ? 1 : -1;
 
@@ -1115,7 +1101,6 @@
       sunSphere.position.set(sx, sy, sz);
       sunLight.position.set(sx * 1.4, sy * 1.4, sz);
 
-      // Warna langit & cahaya menyesuaikan jam (pagi/sore hangat, siang terang)
       const warmth = Math.max(0, 1 - (alt - 15) / 55);
       const skyColor = new THREE.Color('#7db7ec').lerp(new THREE.Color('#e7b994'), warmth * 0.65);
       scene.background = skyColor;
@@ -1124,7 +1109,6 @@
       sunLight.intensity = 1.9 + 1.4 * Math.sin(altRad);
       hemiLight.intensity = 0.55 + 0.35 * Math.sin(altRad);
 
-      // Visualisasi berkas sinar 3D
       disposeGroup(raysGroup);
       if (!state.showRays) return;
 
@@ -1138,7 +1122,6 @@
       const d = state.d, s = state.s, tiltRad = degToRad(state.tiltDeg);
 
       if (dir.z <= 0.03 || alt >= 89.2) {
-        // Hanya cahaya baur langit yang masuk lembut dari luar
         const difMat = new THREE.LineBasicMaterial({ color: '#93c5fd', transparent: true, opacity: 0.5 });
         for (let i = 0; i < 5; i++) {
           const wx = -wWin * 0.38 + (wWin * 0.76 * i) / 4;
@@ -1212,7 +1195,6 @@
             dot.position.copy(hitPt);
             raysGroup.add(dot);
           } else {
-            // Sinar lolos sampai lantai atau dinding belakang/samping
             const uFloor = dir.y > 0.001 ? wy / dir.y : Infinity;
             const uBack = l / dir.z;
             const uLeft = dir.x > 0.001 ? (wx + p / 2) / dir.x : Infinity;
@@ -1245,7 +1227,6 @@
       });
     }
 
-    // Grafik mini profil 08–17 WIB
     function drawProfileChart(oriDeg, activeHourInt) {
       const canvas = document.getElementById('profile-chart');
       const ctx = canvas.getContext('2d');
@@ -1260,7 +1241,6 @@
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
 
-      // Garis target SNI 350 lux
       const y350 = padT + plotH * (1 - TARGET_TERANG_SNI / maxVal);
       ctx.strokeStyle = 'rgba(34,197,94,0.8)';
       ctx.setLineDash([4, 3]);
@@ -1270,7 +1250,6 @@
       ctx.font = 'bold 9px sans-serif';
       ctx.fillText('350 lux', padL + 2, y350 - 3);
 
-      // Bar per jam
       const bw = plotW / JAM_KULIAH.length - 4;
       JAM_KULIAH.forEach((jam, idx) => {
         const val = values[idx];
@@ -1289,7 +1268,6 @@
       ctx.textAlign = 'left';
     }
 
-    // Pembaruan menyeluruh angka UI + visual lampu
     function updateCalculations() {
       const oriDeg = ORIENTASI_DEG[state.orientasi];
       const jamInt = Math.min(17, Math.max(8, Math.round(state.jamFloat)));
@@ -1304,7 +1282,9 @@
 
       // Update chip HUD
       document.getElementById('hud-ori').textContent = `${state.orientasi.charAt(0).toUpperCase() + state.orientasi.slice(1)} (${oriDeg}°)`;
-      document.getElementById('hud-jam').textContent = `${String(Math.floor(state.jamFloat)).padStart(2, '0')}.${String(Math.round((state.jamFloat % 1) * 60)).padStart(2, '0')} / ${(90 - Math.abs(state.jamFloat - 12) * 15).toFixed(0)}°`; document.getElementById('hud-hsa').textContent = `${hsa.toFixed(0)}° / ${vsa.toFixed(0)}°`; document.getElementById('hud-lux').textContent = `${r.terangAkhir.toFixed(0)} lux`;
+      document.getElementById('hud-jam').textContent = `${String(Math.floor(state.jamFloat)).padStart(2, '0')}.${String(Math.round((state.jamFloat % 1) * 60)).padStart(2, '0')} / ${(90 - Math.abs(state.jamFloat - 12) * 15).toFixed(0)}°`;
+      document.getElementById('hud-hsa').textContent = `${hsa.toFixed(0)}° / ${vsa.toFixed(0)}°`;
+      document.getElementById('hud-lux').textContent = `${r.terangAkhir.toFixed(0)} lux`;
 
       // Update KPI Panel
       const okLux = r.terangAkhir >= TARGET_TERANG_SNI;
@@ -1320,28 +1300,103 @@
         badgeWrap.innerHTML = `<span class="badge bad">✗ Belum Lolos Terang &amp; Batas Panas</span>`;
       }
 
-      document.getElementById('out-eakhir').textContent = `${r.terangAkhir.toFixed(1)} lux`; document.getElementById('out-eawal').textContent = `Awal: ${r.terangAwal.toFixed(1)} lux`;
-      document.getElementById('out-qakhir').textContent = `${r.panasAkhir.toFixed(0)} Wh/j`; document.getElementById('out-qawal').textContent = `Awal: ${r.panasAwal.toFixed(0)} Wh/j`;
-      document.getElementById('out-cut').textContent = `${r.potongPanasPct.toFixed(1)}\% /${r.potongCahayaPct.toFixed(1)}%`;
+      document.getElementById('out-eakhir').textContent = `${r.terangAkhir.toFixed(1)} lux`;
+      document.getElementById('out-eawal').textContent = `Awal: ${r.terangAwal.toFixed(1)} lux`;
+      document.getElementById('out-qakhir').textContent = `${r.panasAkhir.toFixed(0)} Wh/j`;
+      document.getElementById('out-qawal').textContent = `Awal: ${r.panasAwal.toFixed(0)} Wh/j`;
+      document.getElementById('out-cut').textContent = `${r.potongPanasPct.toFixed(1)}% / ${r.potongCahayaPct.toFixed(1)}%`;
       document.getElementById('out-skor').textContent = `Skor Efisiensi: ${r.skor.toFixed(2)}`;
-      document.getElementById('out-kisi').textContent = state.tipe === 'none' ? '0 unit' : `${r.jumlahBilah} unit (d/s${r.rasio.toFixed(2)})`;
-      document.getElementById('out-df').textContent = `DF: ${r.dfAwal.toFixed(2)}\% →${r.dfAkhir.toFixed(2)}%`;
-      document.getElementById('out-lampu').textContent = `${r.lampuNyala} /${state.nTerpasang} unit`;
-      document.getElementById('out-defisit').textContent = `Defisit: ${r.defisit.toFixed(1)} lux`; document.getElementById('out-hemat').textContent = `${r.energiHemat.toFixed(2)} kWh/hr`;
-      document.getElementById('out-daya').textContent = `Daya hemat: ${r.dayaHemat.toFixed(0)} W`;  updateLampGlow(r.lampuNyala); drawProfileChart(oriDeg, jamInt); }  // Preset kamera (termasuk sudut ala foto!) let camLerp = null; function goToCamera(preset) { document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === preset)); const rot = buildingGroup.rotation.y; const toWorld = v => v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rot); const { l, sillY, h: hWin } = currentWinMeta;  if (preset === 'perspektif') { camLerp = { pos: toWorld(new THREE.Vector3(11.5, 8.0, l / 2 + 12.5)), tgt: new THREE.Vector3(0, 2.0, 0) }; } else if (preset === 'dalam') { camLerp = { pos: toWorld(new THREE.Vector3(-state.p * 0.28, 2.05, -l / 2 + 1.8)), tgt: toWorld(new THREE.Vector3(0.5, 1.5, l / 2)) }; } else if (preset === 'detail') { // Sudut mendongak menyusuri bilah kisi berlubang seperti foto referensi camLerp = { pos: toWorld(new THREE.Vector3(-2.6, sillY - 0.1, l / 2 + 1.15)), tgt: toWorld(new THREE.Vector3(2.2, sillY + hWin * 0.9, l / 2 + 0.3)) }; } else if (preset === 'atas') { camLerp = { pos: new THREE.Vector3(0.1, 27, 4.5), tgt: new THREE.Vector3(0, 0, 0) }; } }  // ========================================================================= // EVENT LISTENERS UI // ========================================================================= document.querySelectorAll('#tipe-group .seg-btn').forEach(btn => { btn.addEventListener('click', () => { state.tipe = btn.dataset.tipe; document.querySelectorAll('#tipe-group .seg-btn').forEach(b => b.classList.toggle('active', b === btn)); rebuildLouvers(); updateSunAndRays(); updateCalculations(); }); });  document.querySelectorAll('#ori-group .seg-btn').forEach(btn => { btn.addEventListener('click', () => { state.orientasi = btn.dataset.ori; document.querySelectorAll('#ori-group .seg-btn').forEach(b => b.classList.toggle('active', b === btn)); buildingGroup.rotation.y = degToRad(180 - ORIENTASI_DEG[state.orientasi]); updateSunAndRays(); updateCalculations(); }); });  document.querySelectorAll('#mode-hitung .seg-btn').forEach(btn => { btn.addEventListener('click', () => { state.modeHitung = btn.dataset.mode; document.querySelectorAll('#mode-hitung .seg-btn').forEach(b => b.classList.toggle('active', b === btn)); updateCalculations(); }); });  document.getElementById('sl-d').addEventListener('input', e => { state.d = parseFloat(e.target.value); document.getElementById('val-d').textContent = `${Math.round(state.d * 100)} cm`;
-      rebuildLouvers(); updateSunAndRays(); updateCalculations();
+      document.getElementById('out-kisi').textContent = state.tipe === 'none' ? '0 unit' : `${r.jumlahBilah} unit (d/s ${r.rasio.toFixed(2)})`;
+      document.getElementById('out-df').textContent = `DF: ${r.dfAwal.toFixed(2)}% → ${r.dfAkhir.toFixed(2)}%`;
+      document.getElementById('out-lampu').textContent = `${r.lampuNyala} / ${state.nTerpasang} unit`;
+      document.getElementById('out-defisit').textContent = `Defisit: ${r.defisit.toFixed(1)} lux`;
+      document.getElementById('out-hemat').textContent = `${r.energiHemat.toFixed(2)} kWh/hr`;
+      document.getElementById('out-daya').textContent = `Daya hemat: ${r.dayaHemat.toFixed(0)} W`;
+
+      updateLampGlow(r.lampuNyala);
+      drawProfileChart(oriDeg, jamInt);
+    }
+
+    // Preset kamera
+    let camLerp = null;
+    function goToCamera(preset) {
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === preset));
+      const rot = buildingGroup.rotation.y;
+      const toWorld = v => v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+      const { l, sillY, h: hWin } = currentWinMeta;
+
+      if (preset === 'perspektif') {
+        camLerp = { pos: toWorld(new THREE.Vector3(11.5, 8.0, l / 2 + 12.5)), tgt: new THREE.Vector3(0, 2.0, 0) };
+      } else if (preset === 'dalam') {
+        camLerp = { pos: toWorld(new THREE.Vector3(-state.p * 0.28, 2.05, -l / 2 + 1.8)), tgt: toWorld(new THREE.Vector3(0.5, 1.5, l / 2)) };
+      } else if (preset === 'detail') {
+        camLerp = { pos: toWorld(new THREE.Vector3(-2.6, sillY - 0.1, l / 2 + 1.15)), tgt: toWorld(new THREE.Vector3(2.2, sillY + hWin * 0.9, l / 2 + 0.3)) };
+      } else if (preset === 'atas') {
+        camLerp = { pos: new THREE.Vector3(0.1, 27, 4.5), tgt: new THREE.Vector3(0, 0, 0) };
+      }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS UI
+    // =========================================================================
+    document.querySelectorAll('#tipe-group .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tipe = btn.dataset.tipe;
+        document.querySelectorAll('#tipe-group .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        rebuildLouvers();
+        updateSunAndRays();
+        updateCalculations();
+      });
     });
+
+    document.querySelectorAll('#ori-group .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.orientasi = btn.dataset.ori;
+        document.querySelectorAll('#ori-group .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        buildingGroup.rotation.y = degToRad(180 - ORIENTASI_DEG[state.orientasi]);
+        updateSunAndRays();
+        updateCalculations();
+      });
+    });
+
+    document.querySelectorAll('#mode-hitung .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.modeHitung = btn.dataset.mode;
+        document.querySelectorAll('#mode-hitung .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        updateCalculations();
+      });
+    });
+
+    document.getElementById('sl-d').addEventListener('input', e => {
+      state.d = parseFloat(e.target.value);
+      document.getElementById('val-d').textContent = `${Math.round(state.d * 100)} cm`;
+      rebuildLouvers();
+      updateSunAndRays();
+      updateCalculations();
+    });
+
     document.getElementById('sl-s').addEventListener('input', e => {
       state.s = parseFloat(e.target.value);
-      document.getElementById('val-s').textContent = `${Math.round(state.s * 100)} cm`; rebuildLouvers(); updateSunAndRays(); updateCalculations(); }); document.getElementById('sl-tilt').addEventListener('input', e => { state.tiltDeg = parseFloat(e.target.value); document.getElementById('val-tilt').textContent = `${state.tiltDeg}°`;
-      rebuildLouvers(); updateSunAndRays();
+      document.getElementById('val-s').textContent = `${Math.round(state.s * 100)} cm`;
+      rebuildLouvers();
+      updateSunAndRays();
+      updateCalculations();
     });
+
+    document.getElementById('sl-tilt').addEventListener('input', e => {
+      state.tiltDeg = parseFloat(e.target.value);
+      document.getElementById('val-tilt').textContent = `${state.tiltDeg}°`;
+      rebuildLouvers();
+      updateSunAndRays();
+    });
+
     document.getElementById('sl-jam').addEventListener('input', e => {
       state.jamFloat = parseFloat(e.target.value);
       const hh = Math.floor(state.jamFloat);
       const mm = Math.round((state.jamFloat % 1) * 60);
       document.getElementById('val-jam').textContent = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')} WIB`;
-      updateSunAndRays(); updateCalculations();
+      updateSunAndRays();
+      updateCalculations();
     });
 
     document.querySelectorAll('.swatch').forEach(sw => {
@@ -1386,22 +1441,27 @@
       document.querySelectorAll('#tipe-group .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.tipe === tipeUji));
       document.getElementById('sl-d').value = terbaik.d;
       document.getElementById('sl-s').value = terbaik.s;
-      document.getElementById('val-d').textContent = `${Math.round(terbaik.d * 100)} cm`; document.getElementById('val-s').textContent = `${Math.round(terbaik.s * 100)} cm`;
+      document.getElementById('val-d').textContent = `${Math.round(terbaik.d * 100)} cm`;
+      document.getElementById('val-s').textContent = `${Math.round(terbaik.s * 100)} cm`;
 
       document.getElementById('opt-status').textContent = adaYangLolos
-        ? `Optimal (${tipeUji}): d =${Math.round(terbaik.d * 100)} cm, s = ${Math.round(terbaik.s * 100)} cm, Skor =${terbaik.skor.toFixed(2)} (lolos kedua syarat).`
-        : `Belum ada yang lolos kedua syarat — menampilkan cadangan terbaik: d = ${Math.round(terbaik.d * 100)} cm, s = ${Math.round(terbaik.s * 100)} cm (Skor${terbaik.skor.toFixed(2)}).`;
+        ? `Optimal (${tipeUji}): d = ${Math.round(terbaik.d * 100)} cm, s = ${Math.round(terbaik.s * 100)} cm, Skor = ${terbaik.skor.toFixed(2)} (lolos kedua syarat).`
+        : `Belum ada yang lolos kedua syarat — menampilkan cadangan terbaik: d = ${Math.round(terbaik.d * 100)} cm, s = ${Math.round(terbaik.s * 100)} cm (Skor ${terbaik.skor.toFixed(2)}).`;
 
-      rebuildLouvers(); updateSunAndRays(); updateCalculations();
+      rebuildLouvers();
+      updateSunAndRays();
+      updateCalculations();
     });
 
-    // Input dimensi ruang & jendela
     const bindNum = (id, key, minVal) => {
       document.getElementById(id).addEventListener('change', e => {
         const val = parseFloat(e.target.value);
         if (!isNaN(val) && val >= minVal) {
           state[key] = val;
-          rebuildRoom(); rebuildLouvers(); updateSunAndRays(); updateCalculations();
+          rebuildRoom();
+          rebuildLouvers();
+          updateSunAndRays();
+          updateCalculations();
         }
       });
     };
@@ -1434,7 +1494,6 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // Hentikan animasi kamera jika user mulai drag manual
     controls.addEventListener('start', () => { camLerp = null; });
 
     // =========================================================================
