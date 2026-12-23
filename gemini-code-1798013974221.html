@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optimasi Shading 3D — Ruang Kelas GKU 2 ITB Jatinangor</title>
+  <style>
+    :root {
+      --bg-panel: rgba(15, 21, 32, 0.88);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #e06526;
+      --accent-hover: #f27938;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #8fc2f0; color: var(--text);
+    }
+
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    /* Badge judul kiri atas */
+    .title-badge {
+      position: fixed; top: 16px; left: 16px; z-index: 20;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      max-width: 310px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .title-badge h1 {
+      font-size: 14px; font-weight: 700; letter-spacing: 0.2px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .title-badge .dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .title-badge p {
+      font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4;
+    }
+
+    /* Info ringkas kiri bawah */
+    .hud-chip {
+      position: fixed; left: 16px; bottom: 16px; z-index: 20;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 11px;
+      display: flex; gap: 14px; align-items: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    }
+    .hud-item span { display: block; color: var(--muted); font-size: 10px; }
+    .hud-item strong { font-size: 13px; color: var(--text); }
+
+    /* Bar kamera tengah bawah */
+    .camera-bar {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 20;
+      display: flex; gap: 6px; flex-wrap: nowrap;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    .cam-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 7px 12px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      cursor: pointer; transition: 0.18s ease; white-space: nowrap;
+    }
+    .cam-btn:hover { color: var(--text); background: rgba(255,255,255,0.08); }
+    .cam-btn.active { color: #fff; background: var(--accent); }
+
+    /* Tombol buka/tutup panel kanan */
+    #toggle-panel {
+      position: fixed; top: 16px; right: 16px; z-index: 30;
+      background: var(--bg-panel); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 13px; font-size: 12px; font-weight: 600; cursor: pointer;
+      backdrop-filter: blur(12px);
+    }
+    #toggle-panel:hover { background: rgba(30, 41, 59, 0.95); }
+
+    /* Panel kontrol & hasil kanan */
+    .panel {
+      position: fixed; top: 16px; right: 16px; bottom: 16px; width: 350px;
+      z-index: 25;
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.35);
+      transition: transform 0.28s cubic-bezier(.22,.61,.36,1), opacity 0.2s;
+    }
+    .panel.collapsed { transform: translateX(380px); opacity: 0; pointer-events: none; }
+
+    .panel-header {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .panel-header h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; }
+    .panel-body {
+      padding: 12px 14px 18px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .panel-body::-webkit-scrollbar { width: 5px; }
+    .panel-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+
+    .section {
+      background: rgba(255,255,255,0.035);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .section-title {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--accent);
+    }
+
+    .seg-group {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: rgba(0,0,0,0.28); padding: 3px; border-radius: 9px;
+    }
+    .seg-group.four { grid-template-columns: repeat(4, 1fr); }
+    .seg-group.two { grid-template-columns: repeat(2, 1fr); }
+    .seg-btn {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 11px; font-weight: 600; padding: 6px 4px; border-radius: 7px;
+      cursor: pointer; transition: 0.15s;
+    }
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active { background: var(--accent); color: #fff; }
+
+    .opt-btn {
+      width: 100%; border: none; border-radius: 9px;
+      padding: 9px 10px; font-size: 12px; font-weight: 700;
+      background: linear-gradient(135deg, #e06526, #f59e0b);
+      color: #fff; cursor: pointer; transition: 0.18s;
+      box-shadow: 0 4px 14px rgba(224,101,38,0.35);
+    }
+    .opt-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+    .row { display: flex; flex-direction: column; gap: 3px; }
+    .row-head {
+      display: flex; justify-content: space-between; font-size: 11px; color: #dbeafe;
+    }
+    .row-head span.val { font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+
+    input[type="range"] {
+      width: 100%; accent-color: var(--accent); height: 5px; cursor: pointer;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+    .num-field label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .num-field input {
+      width: 100%; background: rgba(0,0,0,0.35); border: 1px solid var(--border);
+      color: #fff; border-radius: 7px; padding: 5px 7px; font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .checks { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #cbd5e1; }
+    .checks label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    .checks input { accent-color: var(--accent); }
+
+    .swatches { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+    .swatch {
+      width: 20px; height: 20px; border-radius: 50%; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.25); transition: 0.15s;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.12); }
+
+    .play-row { display: flex; gap: 6px; align-items: center; }
+    .mini-btn {
+      background: rgba(255,255,255,0.09); border: 1px solid var(--border);
+      color: #fff; border-radius: 7px; padding: 5px 10px; font-size: 11px;
+      font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .mini-btn.active { background: var(--accent); border-color: var(--accent); }
+
+    /* KPI Hasil */
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .kpi {
+      background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 9px; padding: 7px 9px;
+    }
+    .kpi .k-label { font-size: 10px; color: var(--muted); }
+    .kpi .k-val { font-size: 14px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi .k-sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.2px;
+    }
+    .badge.ok { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+    .badge.bad { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+    .badge.warn { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+
+    #profile-chart {
+      width: 100%; height: 105px;
+      background: rgba(0,0,0,0.28); border-radius: 8px; display: block;
+    }
+    .note { font-size: 10px; color: var(--muted); line-height: 1.4; }
+
+    @media (max-width: 900px) {
+      .panel { width: calc(100% - 32px); top: auto; max-height: 55vh; }
+      .camera-bar { bottom: 12px; max-width: calc(100% - 24px); overflow-x: auto; }
+      .hud-chip { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="title-badge">
+    <h1><span class="dot"></span> Optimasi Shading 3D — GKU 2 ITB</h1>
+    <p>Simulasi Horizontal &amp; Vertical Louvers berbasis data EPW Bandung (08.00–17.00 WIB) &amp; lintasan matahari 0°.</p>
+  </div>
+
+  <div class="hud-chip" id="hud-chip">
+    <div class="hud-item"><span>Orientasi</span><strong id="hud-ori">Timur (90°)</strong></div>
+    <div class="hud-item"><span>Jam / Alt</span><strong id="hud-jam">08.00 / 30°</strong></div>
+    <div class="hud-item"><span>HSA / VSA</span><strong id="hud-hsa">0° / 30°</strong></div>
+    <div class="hud-item"><span>Terang Akhir</span><strong id="hud-lux">- lux</strong></div>
+  </div>
+
+  <div class="camera-bar">
+    <button class="cam-btn active" data-cam="perspektif">Perspektif</button>
+    <button class="cam-btn" data-cam="dalam">Dalam Kelas</button>
+    <button class="cam-btn" data-cam="detail">Detail Kisi</button>
+    <button class="cam-btn" data-cam="atas">Tampak Atas</button>
+  </div>
+
+  <button id="toggle-panel" style="display:none;">☰ Panel Kontrol</button>
+
+  <aside class="panel" id="control-panel">
+    <div class="panel-header">
+      <h2>Kontrol &amp; Hasil Simulasi</h2>
+      <button class="mini-btn" id="hide-panel">Tutup</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- TIPE PENEDUH -->
+      <div class="section">
+        <div class="section-title">1. Desain Peneduh (Shading)</div>
+        <div class="seg-group" id="tipe-group">
+          <button class="seg-btn" data-tipe="none">Tanpa Kisi</button>
+          <button class="seg-btn active" data-tipe="horizontal">Horizontal</button>
+          <button class="seg-btn" data-tipe="vertical">Vertical</button>
+        </div>
+
+        <div class="row">
+          <div class="row-head"><span>Lebar/kedalaman bilah (d)</span><span class="val" id="val-d">25 cm</span></div>
+          <input type="range" id="sl-d" min="0.05" max="0.50" step="0.05" value="0.25" />
+        </div>
+        <div class="row">
+          <div class="row-head"><span>Jarak antar-bilah (s)</span><span class="val" id="val-s">20 cm</span></div>
+          <input type="range" id="sl-s" min="0.10" max="0.50" step="0.05" value="0.20" />
+        </div>
+        <div class="row">
+          <div class="row-head"><span>Sudut miring visual (ekstra)</span><span class="val" id="val-tilt">0°</span></div>
+          <input type="range" id="sl-tilt" min="0" max="60" step="5" value="0" />
+        </div>
+
+        <div class="swatches">
+          <span>Warna kisi:</span>
+          <div class="swatch active" data-color="#d85a1c" style="background:#d85a1c" title="Oranye Terakota"></div>
+          <div class="swatch" data-color="#cbd5e1" style="background:#cbd5e1" title="Aluminium Perak"></div>
+          <div class="swatch" data-color="#475569" style="background:#475569" title="Abu Gelap"></div>
+          <div class="swatch" data-color="#8b5a2b" style="background:#8b5a2b" title="Kayu/Perunggu"></div>
+        </div>
+
+        <div class="checks">
+          <label><input type="checkbox" id="chk-perf" checked /> Perforasi</label>
+          <label><input type="checkbox" id="chk-rays" checked /> Sinar 3D</label>
+          <label><input type="checkbox" id="chk-arc" checked /> Busur Matahari</label>
+        </div>
+
+        <button class="opt-btn" id="btn-optimasi">⚡ Auto Optimasi (Cari d &amp; s Terbaik)</button>
+        <div class="note" id="opt-status">Menguji kombinasi lebar (5–40 cm) &amp; jarak (10–50 cm) sesuai rumus Python.</div>
+      </div>
+
+      <!-- ORIENTASI & WAKTU -->
+      <div class="section">
+        <div class="section-title">2. Orientasi &amp; Waktu Matahari</div>
+        <div class="seg-group four" id="ori-group">
+          <button class="seg-btn" data-ori="utara">Utara</button>
+          <button class="seg-btn active" data-ori="timur">Timur</button>
+          <button class="seg-btn" data-ori="selatan">Selatan</button>
+          <button class="seg-btn" data-ori="barat">Barat</button>
+        </div>
+
+        <div class="row">
+          <div class="row-head"><span>Jam kuliah (08.00–17.00 WIB)</span><span class="val" id="val-jam">08.00 WIB</span></div>
+          <input type="range" id="sl-jam" min="8" max="17" step="0.05" value="8" />
+        </div>
+
+        <div class="play-row">
+          <button class="mini-btn" id="btn-play">▶ Play</button>
+          <div class="seg-group two" id="mode-hitung" style="flex:1;">
+            <button class="seg-btn active" data-mode="jam">Per Jam</button>
+            <button class="seg-btn" data-mode="rata">Rata-rata</button>
+          </div>
+        </div>
+        <div class="note">Lintasan matahari 0°: Timur (90°) → Zenit (12.00) → Barat (270°). Di sisi Utara/Selatan hanya cahaya baur langit yang masuk.</div>
+      </div>
+
+      <!-- DIMENSI RUANG & JENDELA -->
+      <div class="section">
+        <div class="section-title">3. Ukuran Ruang &amp; Jendela (m)</div>
+        <div class="grid-3">
+          <div class="num-field"><label>Panjang (p)</label><input type="number" id="in-p" value="15" min="4" max="24" step="0.5" /></div>
+          <div class="num-field"><label>Lebar (l)</label><input type="number" id="in-l" value="12" min="4" max="20" step="0.5" /></div>
+          <div class="num-field"><label>Tinggi (t)</label><input type="number" id="in-t" value="4" min="2.8" max="7" step="0.1" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="num-field"><label>Lebar kaca (w_win)</label><input type="number" id="in-wwin" value="10" min="1" max="20" step="0.25" /></div>
+          <div class="num-field"><label>Tinggi kaca (h_win)</label><input type="number" id="in-hwin" value="1.6" min="0.5" max="4" step="0.1" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="num-field"><label>Batas panas (Wh/jam)</label><input type="number" id="in-qmax" value="2000" min="100" max="20000" step="100" /></div>
+          <div class="num-field"><label>Lampu terpasang</label><input type="number" id="in-nlamp" value="27" min="0" max="80" step="1" /></div>
+        </div>
+      </div>
+
+      <!-- HASIL PERHITUNGAN LIVE -->
+      <div class="section">
+        <div class="section-title">4. Output Fisika &amp; Energi</div>
+        <div id="status-badge-wrap"><span class="badge ok">Memuat...</span></div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="k-label">Terang Alami Akhir</div>
+            <div class="k-val" id="out-eakhir">-</div>
+            <div class="k-sub" id="out-eawal">Awal: -</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Panas Masuk Akhir</div>
+            <div class="k-val" id="out-qakhir">-</div>
+            <div class="k-sub" id="out-qawal">Awal: -</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Potong Panas / Cahaya</div>
+            <div class="k-val" id="out-cut">-</div>
+            <div class="k-sub" id="out-skor">Skor Efisiensi: -</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Jumlah Bilah / Rasio</div>
+            <div class="k-val" id="out-kisi">-</div>
+            <div class="k-sub" id="out-df">DF: - → -</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Lampu Dinyalakan</div>
+            <div class="k-val" id="out-lampu">-</div>
+            <div class="k-sub" id="out-defisit">Defisit: -</div>
+          </div>
+          <div class="kpi">
+            <div class="k-label">Penghematan Listrik</div>
+            <div class="k-val" id="out-hemat">-</div>
+            <div class="k-sub" id="out-daya">Daya: -</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="row-head"><span>Profil Terang Alami 08–17 WIB (Garis = 350 lux)</span></div>
+          <canvas id="profile-chart" width="320" height="105"></canvas>
+        </div>
+        <div class="note">
+          Catatan: Nilai rumus sesuai Python (sudut bilah 0° &amp; tanpa reduksi perforasi). Slider miring &amp; tekstur berlubang menampilkan estetika fasad secara visual.
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // DATA CUACA & KONSTANTA (100% SAMA DENGAN KODE PYTHON KELOMPOK)
+    // =========================================================================
+    const JAM_KULIAH      = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+    const CAHAYA_LANGSUNG = [40611, 51259, 47239, 38840, 37404, 39762, 36416, 30646, 24256, 16855]; // lux
+    const CAHAYA_BAUR     = [14389, 20230, 23602, 25444, 27590, 29268, 28010, 23867, 17784, 10537]; // lux
+    const PANAS_LANGSUNG  = [326.3, 472.9, 561.6, 581.4, 558.4, 509.9, 440.9, 359.3, 280.8, 207.4]; // Wh/m2
+    const PANAS_BAUR      = [70.9,  118.8, 153.1, 181.0, 202.5, 216.4, 211.8, 186.4, 148.0, 98.1];  // Wh/m2
+    const TINGGI_MATAHARI = [30, 45, 60, 75, 90, 75, 60, 45, 30, 15];       // Alt (derajat)
+    const ARAH_MATAHARI   = [90, 90, 90, 90, 90, 270, 270, 270, 270, 270];  // Azm (derajat)
+
+    const TARGET_TERANG_SNI  = 350.0;
+    const EFISIENSI_LAMPU    = 0.6;
+    const FAKTOR_RAWAT       = 0.8;
+    const LUMEN_SATU_LAMPU   = 1800.0;
+    const DAYA_SATU_LAMPU    = 20.0;
+    const LAMA_PAKAI_HARIAN  = 9.0;
+    const PORSI_LANGIT_KACA  = 0.5;
+    const SUDUT_LANGIT_AWAL  = 90.0;
+    const TEMBUS_CAHAYA_KACA = 0.85;
+    const TEMBUS_PANAS_KACA  = 0.85;
+    const PANTULAN_RUANG     = 0.70;
+
+    const ORIENTASI_DEG = { utara: 0, timur: 90, selatan: 180, barat: 270 };
+    const WALL_THICK = 0.22;
+
+    // =========================================================================
+    // STATE APLIKASI
+    // =========================================================================
+    const state = {
+      tipe: 'horizontal',     // 'none' | 'horizontal' | 'vertical'
+      d: 0.25,
+      s: 0.20,
+      tiltDeg: 0,
+      color: '#d85a1c',
+      perforated: true,
+      showRays: true,
+      showArc: true,
+      orientasi: 'timur',
+      jamFloat: 8.0,
+      modeHitung: 'jam',      // 'jam' | 'rata'
+      playing: false,
+      p: 15, l: 12, t: 4,
+      wWin: 10, hWin: 1.6,
+      batasPanas: 2000,
+      nTerpasang: 27,
+    };
+
+    let lastLampuNyala = 0;
+
+    // =========================================================================
+    // FUNGSI FISIKA (PORTING LANGSUNG DARI PYTHON)
+    // =========================================================================
+    const degToRad = d => (d * Math.PI) / 180;
+    const radToDeg = r => (r * 180) / Math.PI;
+
+    function hitungLuas(p, l, t, wWin, hWin) {
+      const luasLantai = p * l;
+      const luasSeluruhDinding = 2 * ((p * l) + (p * t) + (l * t));
+      const luasKaca = wWin * hWin;
+      return { luasLantai, luasSeluruhDinding, luasKaca };
+    }
+
+    function hitungSudutBayangan(azm, alt, ori) {
+      let hsa = Math.abs(azm - ori);
+      if (hsa > 180) hsa = 360 - hsa;
+      let vsa = 0;
+      if (hsa >= 90) vsa = 0;
+      else if (alt >= 90) vsa = 90;
+      else vsa = radToDeg(Math.atan(Math.tan(degToRad(alt)) / Math.cos(degToRad(hsa))));
+      return { hsa, vsa };
+    }
+
+    function evaluasiDaftarJam(daftarUrutan, oriDeg, tipe, d, s, p, l, t, wWin, hWin, nTerpasang) {
+      const { luasLantai, luasSeluruhDinding, luasKaca } = hitungLuas(p, l, t, wWin, hWin);
+      const n = daftarUrutan.length;
+
+      let totEDirAwal = 0, totEDifAwal = 0, totIDirAwal = 0, totIDifAwal = 0;
+      let totEFinal = 0, totIFinal = 0;
+
+      const rasio = s > 0 ? d / s : 0;
+      let jumlahBilah = 0;
+      let potongBaur = 0;
+
+      if (tipe === 'horizontal') {
+        jumlahBilah = Math.ceil(hWin / s);
+        potongBaur = 1 - (Math.sqrt(1 + rasio * rasio) - rasio);
+      } else if (tipe === 'vertical') {
+        jumlahBilah = Math.ceil(wWin / s);
+        potongBaur = 1 - (Math.sqrt(1 + rasio * rasio) - rasio);
+      }
+
+      for (const u of daftarUrutan) {
+        const alt = TINGGI_MATAHARI[u];
+        const azm = ARAH_MATAHARI[u];
+        const { hsa, vsa } = hitungSudutBayangan(azm, alt, oriDeg);
+
+        let proyeksi = 0;
+        let potongLangsung = 0;
+        if (hsa < 90 && alt < 90) {
+          proyeksi = Math.max(0, Math.cos(degToRad(alt)) * Math.cos(degToRad(hsa)));
+          if (tipe === 'horizontal') potongLangsung = Math.min(1, rasio * Math.tan(degToRad(vsa)));
+          else if (tipe === 'vertical') potongLangsung = Math.min(1, rasio * Math.tan(degToRad(hsa)));
+        }
+
+        const eDir = CAHAYA_LANGSUNG[u] * proyeksi;
+        const eDif = PORSI_LANGIT_KACA * CAHAYA_BAUR[u];
+        const iDir = PANAS_LANGSUNG[u] * proyeksi;
+        const iDif = PORSI_LANGIT_KACA * PANAS_BAUR[u];
+
+        totEDirAwal += eDir;
+        totEDifAwal += eDif;
+        totIDirAwal += iDir;
+        totIDifAwal += iDif;
+
+        totEFinal += eDir * (1 - potongLangsung) + eDif * (1 - potongBaur);
+        totIFinal += iDir * (1 - potongLangsung) + iDif * (1 - potongBaur);
+      }
+
+      const rataCahayaLuar = (totEDirAwal + totEDifAwal) / n;
+      const rataPanasLuar = (totIDirAwal + totIDifAwal) / n;
+      const rataCahayaLuarAkhir = totEFinal / n;
+      const rataPanasLuarAkhir = totIFinal / n;
+
+      const dfAwal = (luasKaca * SUDUT_LANGIT_AWAL * TEMBUS_CAHAYA_KACA) / (luasSeluruhDinding * (1 - PANTULAN_RUANG * PANTULAN_RUANG));
+      const terangAwal = (dfAwal / 100) * rataCahayaLuar;
+      const panasAwal = luasKaca * rataPanasLuar * TEMBUS_PANAS_KACA;
+
+      const potongCahaya = rataCahayaLuar > 0 ? (rataCahayaLuar - rataCahayaLuarAkhir) / rataCahayaLuar : 0;
+      const dfAkhir = dfAwal * (1 - potongCahaya);
+      const terangAkhir = (dfAwal / 100) * rataCahayaLuarAkhir;
+      const panasAkhir = luasKaca * rataPanasLuarAkhir * TEMBUS_PANAS_KACA;
+      const potongPanas = panasAwal > 0 ? (panasAwal - panasAkhir) / panasAwal : 0;
+      const skor = potongCahaya > 0 ? potongPanas / potongCahaya : 0;
+
+      const defisit = Math.max(0, TARGET_TERANG_SNI - terangAkhir);
+      let totalLumen = 0, lampuNyala = 0;
+      if (defisit > 0) {
+        totalLumen = (defisit * luasLantai) / (EFISIENSI_LAMPU * FAKTOR_RAWAT);
+        lampuNyala = Math.min(nTerpasang, Math.ceil(totalLumen / LUMEN_SATU_LAMPU));
+      }
+      const lampuHemat = Math.max(0, nTerpasang - lampuNyala);
+      const dayaHemat = lampuHemat * DAYA_SATU_LAMPU;
+      const energiHemat = (dayaHemat * LAMA_PAKAI_HARIAN) / 1000;
+
+      return {
+        dfAwal, dfAkhir, terangAwal, terangAkhir, panasAwal, panasAkhir,
+        potongPanasPct: potongPanas * 100,
+        potongCahayaPct: potongCahaya * 100,
+        skor, rasio, jumlahBilah,
+        defisit, totalLumen, lampuNyala, lampuHemat, dayaHemat, energiHemat,
+      };
+    }
+
+    function cariPeneduhTerbaik(tipeUji, daftarUrutan, oriDeg) {
+      const pilihanD = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40];
+      const pilihanS = [0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50];
+
+      let lolos = null;
+      let cadangan = null;
+
+      for (const d of pilihanD) {
+        for (const s of pilihanS) {
+          const r = evaluasiDaftarJam(
+            daftarUrutan, oriDeg, tipeUji, d, s,
+            state.p, state.l, state.t, state.wWin, state.hWin, state.nTerpasang
+          );
+          const kandidat = { d, s, ...r };
+          if (r.potongCahayaPct > 0) {
+            if (!cadangan || r.skor > cadangan.skor || (Math.abs(r.skor - cadangan.skor) < 1e-6 && r.panasAkhir < cadangan.panasAkhir)) {
+              cadangan = kandidat;
+            }
+          }
+          if (r.terangAkhir >= TARGET_TERANG_SNI && r.panasAkhir <= state.batasPanas && r.potongCahayaPct > 0) {
+            if (!lolos || r.skor > lolos.skor || (Math.abs(r.skor - lolos.skor) < 1e-6 && r.panasAkhir < lolos.panasAkhir)) {
+              lolos = kandidat;
+            }
+          }
+        }
+      }
+      return { terbaik: lolos || cadangan, adaYangLolos: !!lolos };
+    }
+
+    // =========================================================================
+    // SETUP THREE.JS SCENE
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#8fc2f0');
+    scene.fog = new THREE.Fog('#8fc2f0', 48, 130);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 250);
+    camera.position.set(17, 10.5, 19);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.minDistance = 2.0;
+    controls.maxDistance = 60;
+    controls.target.set(0, 2.0, 0);
+
+    // Pencahayaan
+    const hemiLight = new THREE.HemisphereLight('#c5e0fb', '#7a6c5d', 0.65);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff2d6', 2.9);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 90;
+    sunLight.shadow.camera.left = -18;
+    sunLight.shadow.camera.right = 18;
+    sunLight.shadow.camera.top = 15;
+    sunLight.shadow.camera.bottom = -15;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.025;
+    scene.add(sunLight);
+
+    // Tanah + Grid + Kompas
+    const groundGeo = new THREE.CircleGeometry(65, 64);
+    const groundMat = new THREE.MeshStandardMaterial({ color: '#d7dce2', roughness: 0.92, metalness: 0.0 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.21;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const gridHelper = new THREE.GridHelper(48, 48, '#a0aec0', '#cbd5e1');
+    gridHelper.position.y = -0.19;
+    scene.add(gridHelper);
+
+    function createCompassLabel(text, x, z, color) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(15,23,42,0.78)';
+      ctx.beginPath();
+      ctx.roundRect(12, 14, 232, 68, 18);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 49);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.58), mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, -0.16, z);
+      scene.add(mesh);
+    }
+    createCompassLabel('UTARA (0°)', 0, -14.5, '#38bdf8');
+    createCompassLabel('TIMUR (90°)', 15.5, 0, '#fb923c');
+    createCompassLabel('SELATAN (180°)', 0, 14.5, '#94a3b8');
+    createCompassLabel('BARAT (270°)', -15.5, 0, '#f43f5e');
+
+    // Ring kompas halus
+    const ringGeo = new THREE.RingGeometry(12.2, 12.45, 72);
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#64748b', transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = -0.17;
+    scene.add(ring);
+
+    // Bola matahari & busur lintasan khatulistiwa
+    const sunSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.15, 24, 24),
+      new THREE.MeshBasicMaterial({ color: '#fff3a1' })
+    );
+    scene.add(sunSphere);
+
+    const sunGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(1.85, 24, 24),
+      new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.28 })
+    );
+    sunSphere.add(sunGlow);
+
+    const sunArcGroup = new THREE.Group();
+    scene.add(sunArcGroup);
+    const ARC_R = 23.5;
+
+    function buildSunArc() {
+      const pts = [];
+      for (let h = 6.2; h <= 17.8; h += 0.2) {
+        const alt = 90 - Math.abs(h - 12) * 15;
+        const altRad = degToRad(alt);
+        const dirSign = h <= 12 ? 1 : -1;
+        pts.push(new THREE.Vector3(ARC_R * Math.cos(altRad) * dirSign, ARC_R * Math.sin(altRad), 0));
+      }
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineDashedMaterial({ color: '#fde68a', dashSize: 0.7, gapSize: 0.5, transparent: true, opacity: 0.85 })
+      );
+      line.computeLineDistances();
+      sunArcGroup.add(line);
+
+      // Titik penanda jam utama
+      [8, 10, 12, 14, 16, 17].forEach(h => {
+        const alt = 90 - Math.abs(h - 12) * 15;
+        const altRad = degToRad(alt);
+        const dirSign = h <= 12 ? 1 : -1;
+        const px = ARC_R * Math.cos(altRad) * dirSign;
+        const py = ARC_R * Math.sin(altRad);
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 12, 12),
+          new THREE.MeshBasicMaterial({ color: '#fef08a' })
+        );
+        dot.position.set(px, py, 0);
+        sunArcGroup.add(dot);
+
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(15,23,42,0.72)';
+        ctx.beginPath(); ctx.roundRect(8, 10, 112, 44, 12); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${String(h).padStart(2, '0')}.00`, 64, 33);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+        sprite.scale.set(2.8, 1.4, 1);
+        sprite.position.set(px, py + 1.25, 0);
+        sunArcGroup.add(sprite);
+      });
+    }
+    buildSunArc();
+
+    // =========================================================================
+    // GRUP BANGUNAN (FACADE LOKAL MENGHADAP +Z)
+    // =========================================================================
+    const buildingGroup = new THREE.Group();
+    scene.add(buildingGroup);
+
+    const roomGroup = new THREE.Group();
+    const louversGroup = new THREE.Group();
+    const raysGroup = new THREE.Group();
+    const lampsGroup = new THREE.Group();
+    buildingGroup.add(roomGroup, louversGroup, raysGroup, lampsGroup);
+
+    let lampMaterials = [];
+    let currentWinMeta = { w: 10, h: 1.6, sillY: 0.9, p: 15, l: 12, t: 4 };
+    let louverMaterial = null;
+    let louverTexture = null;
+
+    function disposeGroup(group, skipMat = false) {
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        group.remove(obj);
+        obj.traverse(child => {
+          if (child.geometry) child.geometry.dispose();
+          if (!skipMat && child.material) {
+            if (Array.isArray(child.material)) child.material.forEach(m => { if (m.map && m.map !== louverTexture) m.map.dispose(); m.dispose(); });
+            else { if (child.material.map && child.material.map !== louverTexture) child.material.map.dispose(); child.material.dispose(); }
+          }
+        });
+      }
+    }
+
+    // Tekstur metal berlubang (perforated) terinspirasi foto fasad
+    function createPerforatedTexture(baseHex, perforated) {
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, size, size);
+
+      // Gradien halus metal anodized
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, baseHex);
+      grad.addColorStop(0.5, baseHex);
+      grad.addColorStop(1, '#00000022');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      if (perforated) {
+        ctx.globalCompositeOperation = 'destination-out';
+        const step = 16;
+        const r = 3.1;
+        for (let row = 0; row < size / step; row++) {
+          for (let col = 0; col < size / step; col++) {
+            const cx = col * step + (row % 2 === 1 ? step / 2 : 0) + step / 4;
+            const cy = row * step + step / 2;
+            ctx.beginPath();
+            ctx.arc(cx % size, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function updateLouverMaterial() {
+      if (louverTexture) louverTexture.dispose();
+      louverTexture = createPerforatedTexture(state.color, state.perforated);
+      if (!louverMaterial) {
+        louverMaterial = new THREE.MeshStandardMaterial({
+          map: louverTexture,
+          alphaTest: 0.5,
+          side: THREE.DoubleSide,
+          roughness: 0.42,
+          metalness: 0.46,
+        });
+      } else {
+        louverMaterial.map = louverTexture;
+        louverMaterial.alphaTest = state.perforated ? 0.5 : 0;
+        louverMaterial.needsUpdate = true;
+      }
+    }
+
+    // Skala UV supaya lubang perforasi tetap bulat proporsional
+    function scaleBoxUVs(geo, w, h, d, tileSize = 0.28) {
+      const uv = geo.attributes.uv;
+      const sizes = [
+        [d, h], [d, h], // +x, -x
+        [w, d], [w, d], // +y, -y
+        [w, h], [w, h], // +z, -z
+      ];
+      for (let f = 0; f < 6; f++) {
+        const [sw, sh] = sizes[f];
+        for (let v = 0; v < 4; v++) {
+          const i = f * 4 + v;
+          uv.setXY(i, uv.getX(i) * (sw / tileSize), uv.getY(i) * (sh / tileSize));
+        }
+      }
+      uv.needsUpdate = true;
+    }
+
+    // Membangun ruang kelas GKU 2 (cutaway + meja + papan tulis + lampu LED)
+    function rebuildRoom() {
+      disposeGroup(roomGroup);
+      disposeGroup(lampsGroup);
+      lampMaterials = [];
+
+      const p = state.p, l = state.l, t = state.t;
+      const wWin = Math.min(state.wWin, p - 0.6);
+      const hWin = Math.min(state.hWin, t - 0.4);
+      const sillY = Math.max(0.15, Math.min(0.9, t - hWin - 0.25));
+      currentWinMeta = { w: wWin, h: hWin, sillY, p, l, t };
+
+      // Lantai solid ruang kelas
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(p, 0.2, l),
+        new THREE.MeshStandardMaterial({ color: '#e2e0da', roughness: 0.78 })
+      );
+      floor.position.set(0, -0.1, 0);
+      floor.receiveShadow = true;
+      floor.castShadow = true;
+      roomGroup.add(floor);
+
+      // Material dinding fasad depan (terbuka kaca)
+      const extWallMat = new THREE.MeshStandardMaterial({ color: '#edeae4', roughness: 0.85 });
+      const frontZ = l / 2 - WALL_THICK / 2;
+
+      // 4 bagian dinding di sekeliling bukaan jendela
+      const leftW = (p - wWin) / 2;
+      if (leftW > 0.01) {
+        const mL = new THREE.Mesh(new THREE.BoxGeometry(leftW, t, WALL_THICK), extWallMat);
+        mL.position.set(-wWin / 2 - leftW / 2, t / 2, frontZ);
+        mL.castShadow = true; mL.receiveShadow = true;
+        roomGroup.add(mL);
+
+        const mR = mL.clone();
+        mR.position.x = wWin / 2 + leftW / 2;
+        roomGroup.add(mR);
+      }
+      if (sillY > 0.01) {
+        const mBot = new THREE.Mesh(new THREE.BoxGeometry(wWin, sillY, WALL_THICK), extWallMat);
+        mBot.position.set(0, sillY / 2, frontZ);
+        mBot.castShadow = true; mBot.receiveShadow = true;
+        roomGroup.add(mBot);
+      }
+      const topH = t - (sillY + hWin);
+      if (topH > 0.01) {
+        const mTop = new THREE.Mesh(new THREE.BoxGeometry(wWin, topH, WALL_THICK), extWallMat);
+        mTop.position.set(0, sillY + hWin + topH / 2, frontZ);
+        mTop.castShadow = true; mTop.receiveShadow = true;
+        roomGroup.add(mTop);
+      }
+
+      // Kaca bening & kusen aluminium
+      const glass = new THREE.Mesh(
+        new THREE.BoxGeometry(wWin, hWin, 0.03),
+        new THREE.MeshStandardMaterial({
+          color: '#7dd3fc', transparent: true, opacity: 0.22,
+          roughness: 0.08, metalness: 0.15, depthWrite: false,
+        })
+      );
+      glass.position.set(0, sillY + hWin / 2, frontZ);
+      roomGroup.add(glass);
+
+      const frameMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4, metalness: 0.65 });
+      const fTop = new THREE.Mesh(new THREE.BoxGeometry(wWin + 0.1, 0.08, WALL_THICK + 0.04), frameMat);
+      fTop.position.set(0, sillY + hWin, frontZ);
+      const fBot = fTop.clone(); fBot.position.y = sillY;
+      roomGroup.add(fTop, fBot);
+
+      const cols = Math.max(1, Math.round(wWin / 2.0));
+      for (let i = 0; i <= cols; i++) {
+        const mx = -wWin / 2 + (wWin * i) / cols;
+        const mul = new THREE.Mesh(new THREE.BoxGeometry(0.06, hWin, 0.14), frameMat);
+        mul.position.set(mx, sillY + hWin / 2, frontZ);
+        mul.castShadow = true;
+        roomGroup.add(mul);
+      }
+
+      // Dinding belakang, kiri, kanan & plafon: BackSide (cutaway saat dilihat dari luar, tetapi tetap casting bayangan!)
+      const cutawayMat = new THREE.MeshStandardMaterial({
+        color: '#f5f2eb', roughness: 0.9, side: THREE.BackSide, shadowSide: THREE.DoubleSide
+      });
+      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(p, t), cutawayMat);
+      backWall.position.set(0, t / 2, -l / 2);
+      backWall.receiveShadow = true; backWall.castShadow = true;
+      roomGroup.add(backWall);
+
+      const sideLeft = new THREE.Mesh(new THREE.PlaneGeometry(l, t), cutawayMat);
+      sideLeft.position.set(-p / 2, t / 2, 0);
+      sideLeft.rotation.y = Math.PI / 2;
+      sideLeft.receiveShadow = true; sideLeft.castShadow = true;
+      roomGroup.add(sideLeft);
+
+      const sideRight = new THREE.Mesh(new THREE.PlaneGeometry(l, t), cutawayMat);
+      sideRight.position.set(p / 2, t / 2, 0);
+      sideRight.rotation.y = -Math.PI / 2;
+      sideRight.receiveShadow = true; sideRight.castShadow = true;
+      roomGroup.add(sideRight);
+
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(p, l), cutawayMat);
+      ceiling.position.set(0, t, 0);
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.castShadow = true; ceiling.receiveShadow = true;
+      roomGroup.add(ceiling);
+
+      // Garis tepi cutaway tipis agar bentuk ruangan selalu jelas
+      const edgeBox = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(p, t, l)),
+        new THREE.LineBasicMaterial({ color: '#475569', transparent: true, opacity: 0.35 })
+      );
+      edgeBox.position.set(0, t / 2, 0);
+      roomGroup.add(edgeBox);
+
+      // Papan tulis di dinding kiri
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 1.35, Math.min(5.2, l * 0.5)),
+        new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 })
+      );
+      board.position.set(-p / 2 + 0.05, 1.65, 0);
+      roomGroup.add(board);
+
+      // Meja belajar mahasiswa (supaya kelihatan jelas jatuhnya garis bayangan kisi)
+      const deskMat = new THREE.MeshStandardMaterial({ color: '#c49a6c', roughness: 0.7 });
+      const legMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.6 });
+      const rowsZ = Math.max(2, Math.floor((l - 3.0) / 2.2));
+      const colsX = Math.max(2, Math.floor((p - 3.2) / 2.6));
+
+      for (let rz = 0; rz < rowsZ; rz++) {
+        for (let cx = 0; cx < colsX; cx++) {
+          const x = -((colsX - 1) * 2.5) / 2 + cx * 2.5 + 0.5;
+          const z = l / 2 - 2.4 - rz * 2.2;
+          if (Math.abs(x) > p / 2 - 1.2 || z < -l / 2 + 1.2) continue;
+          const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.68), deskMat);
+          top.position.set(x, 0.75, z);
+          top.castShadow = true; top.receiveShadow = true;
+          roomGroup.add(top);
+
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, 0.08), legMat);
+          leg.position.set(x, 0.36, z);
+          leg.castShadow = true;
+          roomGroup.add(leg);
+        }
+      }
+
+      // Lampu plafon LED (otomatis nyala/mati sesuai hasil N_lampu Python)
+      const nLamp = Math.max(0, state.nTerpasang);
+      if (nLamp > 0) {
+        const lCols = Math.ceil(Math.sqrt(nLamp * (p / l)));
+        const lRows = Math.ceil(nLamp / lCols);
+        let built = 0;
+        for (let r = 0; r < lRows && built < nLamp; r++) {
+          for (let c = 0; c < lCols && built < nLamp; c++) {
+            const lx = -p * 0.38 + (lCols > 1 ? (p * 0.76 * c) / (lCols - 1) : 0);
+            const lz = l * 0.36 - (lRows > 1 ? (l * 0.72 * r) / (lRows - 1) : 0);
+            const mat = new THREE.MeshStandardMaterial({
+              color: '#e2e8f0', emissive: '#fde68a', emissiveIntensity: 0, roughness: 0.25
+            });
+            const fix = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.22), mat);
+            fix.position.set(lx, t - 0.06, lz);
+            lampsGroup.add(fix);
+            lampMaterials.push(mat);
+            built++;
+          }
+        }
+      }
+
+      buildingGroup.rotation.y = degToRad(180 - ORIENTASI_DEG[state.orientasi]);
+    }
+
+    // Membangun bilah kisi Horizontal / Vertical + rangka baja penyangga
+    function rebuildLouvers() {
+      disposeGroup(louversGroup, true);
+      if (state.tipe === 'none') return;
+
+      updateLouverMaterial();
+      const { w: wWin, h: hWin, sillY, l } = currentWinMeta;
+      const d = state.d;
+      const s = state.s;
+      const tiltRad = degToRad(state.tiltDeg);
+      const railBaseZ = l / 2 + 0.06;
+      const slatThick = 0.022;
+
+      const steelMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.45, metalness: 0.7 });
+
+      if (state.tipe === 'horizontal') {
+        const nBilah = Math.ceil(hWin / s);
+        const slatW = wWin + 0.16;
+
+        // Rangka vertikal penyangga kiri-tengah-kanan
+        const supports = Math.max(2, Math.round(wWin / 3.2) + 1);
+        for (let i = 0; i < supports; i++) {
+          const sx = -wWin / 2 + (wWin * i) / (supports - 1);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, hWin + 0.16, 0.10), steelMat);
+          rail.position.set(sx, sillY + hWin / 2, railBaseZ - 0.02);
+          rail.castShadow = true;
+          louversGroup.add(rail);
+        }
+
+        // Bilah mendatar dari ambang atas ke bawah
+        for (let i = 0; i < nBilah; i++) {
+          const baseY = sillY + hWin - i * s;
+          const geo = new THREE.BoxGeometry(slatW, slatThick, d);
+          scaleBoxUVs(geo, slatW, slatThick, d);
+          const slat = new THREE.Mesh(geo, louverMaterial);
+          slat.position.set(
+            0,
+            baseY - (d / 2) * Math.sin(tiltRad),
+            railBaseZ + (d / 2) * Math.cos(tiltRad)
+          );
+          slat.rotation.x = tiltRad;
+          slat.castShadow = true;
+          slat.receiveShadow = true;
+          louversGroup.add(slat);
+        }
+      } else if (state.tipe === 'vertical') {
+        const nBilah = Math.ceil(wWin / s);
+        const slatH = hWin + 0.14;
+
+        // Rel horizontal atas & bawah penyangga bilah tegak
+        const railTop = new THREE.Mesh(new THREE.BoxGeometry(wWin + 0.2, 0.07, 0.12), steelMat);
+        railTop.position.set(0, sillY + hWin + 0.04, railBaseZ - 0.02);
+        railTop.castShadow = true;
+        const railBot = railTop.clone();
+        railBot.position.y = sillY - 0.04;
+        louversGroup.add(railTop, railBot);
+
+        // Bilah tegak dari kiri ke kanan
+        for (let i = 0; i < nBilah; i++) {
+          const baseX = -wWin / 2 + i * s;
+          const geo = new THREE.BoxGeometry(slatThick, slatH, d);
+          scaleBoxUVs(geo, slatThick, slatH, d);
+          const slat = new THREE.Mesh(geo, louverMaterial);
+          slat.position.set(
+            baseX + (d / 2) * Math.sin(tiltRad),
+            sillY + hWin / 2,
+            railBaseZ + (d / 2) * Math.cos(tiltRad)
+          );
+          slat.rotation.y = tiltRad;
+          slat.castShadow = true;
+          slat.receiveShadow = true;
+          louversGroup.add(slat);
+        }
+      }
+    }
+
+    // Membangun sinar matahari 3D (terblokir kisi = oranye; masuk kelas = kuning emas)
+    function updateSunAndRays() {
+      const h = state.jamFloat;
+      const alt = 90 - Math.abs(h - 12) * 15;
+      const azm = h <= 12 ? 90 : 270;
+      const altRad = degToRad(alt);
+      const dirSign = h <= 12 ? 1 : -1;
+
+      const sx = ARC_R * Math.cos(altRad) * dirSign;
+      const sy = ARC_R * Math.sin(altRad);
+      const sz = 0;
+
+      sunSphere.position.set(sx, sy, sz);
+      sunLight.position.set(sx * 1.4, sy * 1.4, sz);
+
+      // Warna langit & cahaya menyesuaikan jam (pagi/sore hangat, siang terang)
+      const warmth = Math.max(0, 1 - (alt - 15) / 55);
+      const skyColor = new THREE.Color('#7db7ec').lerp(new THREE.Color('#e7b994'), warmth * 0.65);
+      scene.background = skyColor;
+      scene.fog.color = skyColor;
+      sunLight.color = new THREE.Color('#fff7e6').lerp(new THREE.Color('#ffaa5b'), warmth * 0.7);
+      sunLight.intensity = 1.9 + 1.4 * Math.sin(altRad);
+      hemiLight.intensity = 0.55 + 0.35 * Math.sin(altRad);
+
+      // Visualisasi berkas sinar 3D
+      disposeGroup(raysGroup);
+      if (!state.showRays) return;
+
+      const sunDirWorld = new THREE.Vector3(sx, sy, sz).normalize();
+      const rotInv = -buildingGroup.rotation.y;
+      const dir = sunDirWorld.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotInv).normalize();
+
+      const { w: wWin, h: hWin, sillY, p, l } = currentWinMeta;
+      const facadeZ = l / 2;
+      const railBaseZ = l / 2 + 0.06;
+      const d = state.d, s = state.s, tiltRad = degToRad(state.tiltDeg);
+
+      if (dir.z <= 0.03 || alt >= 89.2) {
+        // Hanya cahaya baur langit yang masuk lembut dari luar
+        const difMat = new THREE.LineBasicMaterial({ color: '#93c5fd', transparent: true, opacity: 0.5 });
+        for (let i = 0; i < 5; i++) {
+          const wx = -wWin * 0.38 + (wWin * 0.76 * i) / 4;
+          const pts = [
+            new THREE.Vector3(wx, sillY + hWin + 1.6, facadeZ + 2.2),
+            new THREE.Vector3(wx, sillY + hWin * 0.45, facadeZ - 2.6),
+          ];
+          raysGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), difMat));
+        }
+        return;
+      }
+
+      const passMat = new THREE.LineBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.85 });
+      const blockMat = new THREE.LineBasicMaterial({ color: '#f97316', transparent: true, opacity: 0.55 });
+      const dotPassMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+      const dotBlockMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+
+      const nxCols = 7;
+      const nyRows = 5;
+
+      for (let ix = 0; ix < nxCols; ix++) {
+        for (let iy = 0; iy < nyRows; iy++) {
+          const wx = -wWin * 0.44 + (wWin * 0.88 * ix) / (nxCols - 1);
+          const wy = sillY + 0.14 + ((hWin - 0.28) * iy) / (nyRows - 1);
+          let uHit = Infinity;
+
+          if (state.tipe === 'horizontal') {
+            const nBilah = Math.ceil(hWin / s);
+            const ny = Math.cos(tiltRad), nz = Math.sin(tiltRad);
+            const denom = dir.y * ny + dir.z * nz;
+            if (Math.abs(denom) > 1e-5) {
+              for (let k = 0; k < nBilah; k++) {
+                const baseY = sillY + hWin - k * s;
+                const cy = baseY - (d / 2) * Math.sin(tiltRad);
+                const cz = railBaseZ + (d / 2) * Math.cos(tiltRad);
+                const u = ((cy - wy) * ny + (cz - facadeZ) * nz) / denom;
+                if (u > 0 && u < uHit) {
+                  const hy = wy + u * dir.y;
+                  const hz = facadeZ + u * dir.z;
+                  const distAlong = (hy - cy) * (-Math.sin(tiltRad)) + (hz - cz) * Math.cos(tiltRad);
+                  if (Math.abs(distAlong) <= d / 2) uHit = u;
+                }
+              }
+            }
+          } else if (state.tipe === 'vertical') {
+            const nBilah = Math.ceil(wWin / s);
+            const nx = Math.cos(tiltRad), nz = -Math.sin(tiltRad);
+            const denom = dir.x * nx + dir.z * nz;
+            if (Math.abs(denom) > 1e-5) {
+              for (let k = 0; k < nBilah; k++) {
+                const baseX = -wWin / 2 + k * s;
+                const cx = baseX + (d / 2) * Math.sin(tiltRad);
+                const cz = railBaseZ + (d / 2) * Math.cos(tiltRad);
+                const u = ((cx - wx) * nx + (cz - facadeZ) * nz) / denom;
+                if (u > 0 && u < uHit) {
+                  const hx = wx + u * dir.x;
+                  const hz = facadeZ + u * dir.z;
+                  const distAlong = (hx - cx) * Math.sin(tiltRad) + (hz - cz) * Math.cos(tiltRad);
+                  if (Math.abs(distAlong) <= d / 2) uHit = u;
+                }
+              }
+            }
+          }
+
+          const startGlass = new THREE.Vector3(wx, wy, facadeZ);
+          if (uHit < Infinity) {
+            const hitPt = startGlass.clone().addScaledVector(dir, uHit);
+            const outerPt = hitPt.clone().addScaledVector(dir, 3.2);
+            raysGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([outerPt, hitPt]), blockMat));
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), dotBlockMat);
+            dot.position.copy(hitPt);
+            raysGroup.add(dot);
+          } else {
+            // Sinar lolos sampai lantai atau dinding belakang/samping
+            const uFloor = dir.y > 0.001 ? wy / dir.y : Infinity;
+            const uBack = l / dir.z;
+            const uLeft = dir.x > 0.001 ? (wx + p / 2) / dir.x : Infinity;
+            const uRight = dir.x < -0.001 ? (wx - p / 2) / dir.x : Infinity;
+            const uIn = Math.min(uFloor, uBack, uLeft, uRight);
+            const outerPt = startGlass.clone().addScaledVector(dir, 3.8);
+            const innerPt = startGlass.clone().addScaledVector(dir, -uIn);
+            raysGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([outerPt, innerPt]), passMat));
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), dotPassMat);
+            dot.position.copy(innerPt);
+            raysGroup.add(dot);
+          }
+        }
+      }
+    }
+
+    function updateLampGlow(lampuNyala) {
+      if (lampuNyala === lastLampuNyala && lampMaterials.every((m, idx) => (idx < lampuNyala ? m.emissiveIntensity > 0 : m.emissiveIntensity === 0))) {
+        return;
+      }
+      lastLampuNyala = lampuNyala;
+      lampMaterials.forEach((m, idx) => {
+        if (idx < lampuNyala) {
+          m.color.set('#fef9c3');
+          m.emissiveIntensity = 1.65;
+        } else {
+          m.color.set('#cbd5e1');
+          m.emissiveIntensity = 0;
+        }
+      });
+    }
+
+    // Grafik mini profil 08–17 WIB
+    function drawProfileChart(oriDeg, activeHourInt) {
+      const canvas = document.getElementById('profile-chart');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const values = JAM_KULIAH.map((_, idx) =>
+        evaluasiDaftarJam([idx], oriDeg, state.tipe, state.d, state.s, state.p, state.l, state.t, state.wWin, state.hWin, state.nTerpasang).terangAkhir
+      );
+      const maxVal = Math.max(600, ...values) * 1.1;
+      const padL = 10, padR = 10, padT = 14, padB = 20;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      // Garis target SNI 350 lux
+      const y350 = padT + plotH * (1 - TARGET_TERANG_SNI / maxVal);
+      ctx.strokeStyle = 'rgba(34,197,94,0.8)';
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, y350); ctx.lineTo(W - padR, y350); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#86efac';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText('350 lux', padL + 2, y350 - 3);
+
+      // Bar per jam
+      const bw = plotW / JAM_KULIAH.length - 4;
+      JAM_KULIAH.forEach((jam, idx) => {
+        const val = values[idx];
+        const bh = Math.max(2, plotH * (val / maxVal));
+        const x = padL + (plotW / JAM_KULIAH.length) * idx + 2;
+        const y = padT + plotH - bh;
+        const isActive = jam === activeHourInt;
+        ctx.fillStyle = isActive ? '#fb923c' : (val >= TARGET_TERANG_SNI ? '#38bdf8' : '#64748b');
+        ctx.fillRect(x, y, bw, bh);
+
+        ctx.fillStyle = isActive ? '#fff' : '#94a3b8';
+        ctx.font = isActive ? 'bold 9px sans-serif' : '9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(jam).padStart(2, '0'), x + bw / 2, H - 6);
+      });
+      ctx.textAlign = 'left';
+    }
+
+    // Pembaruan menyeluruh angka UI + visual lampu
+    function updateCalculations() {
+      const oriDeg = ORIENTASI_DEG[state.orientasi];
+      const jamInt = Math.min(17, Math.max(8, Math.round(state.jamFloat)));
+      const idxJam = jamInt - 8;
+      const daftarUrutan = state.modeHitung === 'rata' ? [0,1,2,3,4,5,6,7,8,9] : [idxJam];
+
+      const r = evaluasiDaftarJam(
+        daftarUrutan, oriDeg, state.tipe, state.d, state.s,
+        state.p, state.l, state.t, state.wWin, state.hWin, state.nTerpasang
+      );
+      const { hsa, vsa } = hitungSudutBayangan(ARAH_MATAHARI[idxJam], TINGGI_MATAHARI[idxJam], oriDeg);
+
+      // Update chip HUD
+      document.getElementById('hud-ori').textContent = `${state.orientasi.charAt(0).toUpperCase() + state.orientasi.slice(1)} (${oriDeg}°)`;
+      document.getElementById('hud-jam').textContent = `${String(Math.floor(state.jamFloat)).padStart(2, '0')}.${String(Math.round((state.jamFloat % 1) * 60)).padStart(2, '0')} / ${(90 - Math.abs(state.jamFloat - 12) * 15).toFixed(0)}°`; document.getElementById('hud-hsa').textContent = `${hsa.toFixed(0)}° / ${vsa.toFixed(0)}°`; document.getElementById('hud-lux').textContent = `${r.terangAkhir.toFixed(0)} lux`;
+
+      // Update KPI Panel
+      const okLux = r.terangAkhir >= TARGET_TERANG_SNI;
+      const okHeat = r.panasAkhir <= state.batasPanas;
+      const badgeWrap = document.getElementById('status-badge-wrap');
+      if (okLux && okHeat) {
+        badgeWrap.innerHTML = `<span class="badge ok">✓ LOLOS: Terang ≥ 350 lux &amp; Panas ≤ ${state.batasPanas} Wh/jam</span>`;
+      } else if (!okLux && okHeat) {
+        badgeWrap.innerHTML = `<span class="badge warn">⚠ Cahaya Kurang (&lt; 350 lux), butuh lampu tambahan</span>`;
+      } else if (okLux && !okHeat) {
+        badgeWrap.innerHTML = `<span class="badge bad">✗ Panas Berlebih (&gt; ${state.batasPanas} Wh/jam)</span>`;
+      } else {
+        badgeWrap.innerHTML = `<span class="badge bad">✗ Belum Lolos Terang &amp; Batas Panas</span>`;
+      }
+
+      document.getElementById('out-eakhir').textContent = `${r.terangAkhir.toFixed(1)} lux`; document.getElementById('out-eawal').textContent = `Awal: ${r.terangAwal.toFixed(1)} lux`;
+      document.getElementById('out-qakhir').textContent = `${r.panasAkhir.toFixed(0)} Wh/j`; document.getElementById('out-qawal').textContent = `Awal: ${r.panasAwal.toFixed(0)} Wh/j`;
+      document.getElementById('out-cut').textContent = `${r.potongPanasPct.toFixed(1)}\% /${r.potongCahayaPct.toFixed(1)}%`;
+      document.getElementById('out-skor').textContent = `Skor Efisiensi: ${r.skor.toFixed(2)}`;
+      document.getElementById('out-kisi').textContent = state.tipe === 'none' ? '0 unit' : `${r.jumlahBilah} unit (d/s${r.rasio.toFixed(2)})`;
+      document.getElementById('out-df').textContent = `DF: ${r.dfAwal.toFixed(2)}\% →${r.dfAkhir.toFixed(2)}%`;
+      document.getElementById('out-lampu').textContent = `${r.lampuNyala} /${state.nTerpasang} unit`;
+      document.getElementById('out-defisit').textContent = `Defisit: ${r.defisit.toFixed(1)} lux`; document.getElementById('out-hemat').textContent = `${r.energiHemat.toFixed(2)} kWh/hr`;
+      document.getElementById('out-daya').textContent = `Daya hemat: ${r.dayaHemat.toFixed(0)} W`;  updateLampGlow(r.lampuNyala); drawProfileChart(oriDeg, jamInt); }  // Preset kamera (termasuk sudut ala foto!) let camLerp = null; function goToCamera(preset) { document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === preset)); const rot = buildingGroup.rotation.y; const toWorld = v => v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rot); const { l, sillY, h: hWin } = currentWinMeta;  if (preset === 'perspektif') { camLerp = { pos: toWorld(new THREE.Vector3(11.5, 8.0, l / 2 + 12.5)), tgt: new THREE.Vector3(0, 2.0, 0) }; } else if (preset === 'dalam') { camLerp = { pos: toWorld(new THREE.Vector3(-state.p * 0.28, 2.05, -l / 2 + 1.8)), tgt: toWorld(new THREE.Vector3(0.5, 1.5, l / 2)) }; } else if (preset === 'detail') { // Sudut mendongak menyusuri bilah kisi berlubang seperti foto referensi camLerp = { pos: toWorld(new THREE.Vector3(-2.6, sillY - 0.1, l / 2 + 1.15)), tgt: toWorld(new THREE.Vector3(2.2, sillY + hWin * 0.9, l / 2 + 0.3)) }; } else if (preset === 'atas') { camLerp = { pos: new THREE.Vector3(0.1, 27, 4.5), tgt: new THREE.Vector3(0, 0, 0) }; } }  // ========================================================================= // EVENT LISTENERS UI // ========================================================================= document.querySelectorAll('#tipe-group .seg-btn').forEach(btn => { btn.addEventListener('click', () => { state.tipe = btn.dataset.tipe; document.querySelectorAll('#tipe-group .seg-btn').forEach(b => b.classList.toggle('active', b === btn)); rebuildLouvers(); updateSunAndRays(); updateCalculations(); }); });  document.querySelectorAll('#ori-group .seg-btn').forEach(btn => { btn.addEventListener('click', () => { state.orientasi = btn.dataset.ori; document.querySelectorAll('#ori-group .seg-btn').forEach(b => b.classList.toggle('active', b === btn)); buildingGroup.rotation.y = degToRad(180 - ORIENTASI_DEG[state.orientasi]); updateSunAndRays(); updateCalculations(); }); });  document.querySelectorAll('#mode-hitung .seg-btn').forEach(btn => { btn.addEventListener('click', () => { state.modeHitung = btn.dataset.mode; document.querySelectorAll('#mode-hitung .seg-btn').forEach(b => b.classList.toggle('active', b === btn)); updateCalculations(); }); });  document.getElementById('sl-d').addEventListener('input', e => { state.d = parseFloat(e.target.value); document.getElementById('val-d').textContent = `${Math.round(state.d * 100)} cm`;
+      rebuildLouvers(); updateSunAndRays(); updateCalculations();
+    });
+    document.getElementById('sl-s').addEventListener('input', e => {
+      state.s = parseFloat(e.target.value);
+      document.getElementById('val-s').textContent = `${Math.round(state.s * 100)} cm`; rebuildLouvers(); updateSunAndRays(); updateCalculations(); }); document.getElementById('sl-tilt').addEventListener('input', e => { state.tiltDeg = parseFloat(e.target.value); document.getElementById('val-tilt').textContent = `${state.tiltDeg}°`;
+      rebuildLouvers(); updateSunAndRays();
+    });
+    document.getElementById('sl-jam').addEventListener('input', e => {
+      state.jamFloat = parseFloat(e.target.value);
+      const hh = Math.floor(state.jamFloat);
+      const mm = Math.round((state.jamFloat % 1) * 60);
+      document.getElementById('val-jam').textContent = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')} WIB`;
+      updateSunAndRays(); updateCalculations();
+    });
+
+    document.querySelectorAll('.swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        state.color = sw.dataset.color;
+        document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === sw));
+        updateLouverMaterial();
+      });
+    });
+
+    document.getElementById('chk-perf').addEventListener('change', e => {
+      state.perforated = e.target.checked;
+      updateLouverMaterial();
+    });
+    document.getElementById('chk-rays').addEventListener('change', e => {
+      state.showRays = e.target.checked;
+      updateSunAndRays();
+    });
+    document.getElementById('chk-arc').addEventListener('change', e => {
+      state.showArc = e.target.checked;
+      sunArcGroup.visible = state.showArc;
+    });
+
+    document.getElementById('btn-play').addEventListener('click', e => {
+      state.playing = !state.playing;
+      e.target.textContent = state.playing ? '⏸ Pause' : '▶ Play';
+      e.target.classList.toggle('active', state.playing);
+    });
+
+    document.getElementById('btn-optimasi').addEventListener('click', () => {
+      const tipeUji = state.tipe === 'none' ? 'horizontal' : state.tipe;
+      const oriDeg = ORIENTASI_DEG[state.orientasi];
+      const jamInt = Math.min(17, Math.max(8, Math.round(state.jamFloat)));
+      const daftarUrutan = state.modeHitung === 'rata' ? [0,1,2,3,4,5,6,7,8,9] : [jamInt - 8];
+
+      const { terbaik, adaYangLolos } = cariPeneduhTerbaik(tipeUji, daftarUrutan, oriDeg);
+      if (!terbaik) return;
+
+      state.tipe = tipeUji;
+      state.d = terbaik.d;
+      state.s = terbaik.s;
+      document.querySelectorAll('#tipe-group .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.tipe === tipeUji));
+      document.getElementById('sl-d').value = terbaik.d;
+      document.getElementById('sl-s').value = terbaik.s;
+      document.getElementById('val-d').textContent = `${Math.round(terbaik.d * 100)} cm`; document.getElementById('val-s').textContent = `${Math.round(terbaik.s * 100)} cm`;
+
+      document.getElementById('opt-status').textContent = adaYangLolos
+        ? `Optimal (${tipeUji}): d =${Math.round(terbaik.d * 100)} cm, s = ${Math.round(terbaik.s * 100)} cm, Skor =${terbaik.skor.toFixed(2)} (lolos kedua syarat).`
+        : `Belum ada yang lolos kedua syarat — menampilkan cadangan terbaik: d = ${Math.round(terbaik.d * 100)} cm, s = ${Math.round(terbaik.s * 100)} cm (Skor${terbaik.skor.toFixed(2)}).`;
+
+      rebuildLouvers(); updateSunAndRays(); updateCalculations();
+    });
+
+    // Input dimensi ruang & jendela
+    const bindNum = (id, key, minVal) => {
+      document.getElementById(id).addEventListener('change', e => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val >= minVal) {
+          state[key] = val;
+          rebuildRoom(); rebuildLouvers(); updateSunAndRays(); updateCalculations();
+        }
+      });
+    };
+    bindNum('in-p', 'p', 4);
+    bindNum('in-l', 'l', 4);
+    bindNum('in-t', 't', 2.8);
+    bindNum('in-wwin', 'wWin', 1);
+    bindNum('in-hwin', 'hWin', 0.5);
+    bindNum('in-qmax', 'batasPanas', 50);
+    bindNum('in-nlamp', 'nTerpasang', 0);
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => goToCamera(btn.dataset.cam));
+    });
+
+    const panel = document.getElementById('control-panel');
+    const toggleBtn = document.getElementById('toggle-panel');
+    document.getElementById('hide-panel').addEventListener('click', () => {
+      panel.classList.add('collapsed');
+      toggleBtn.style.display = 'block';
+    });
+    toggleBtn.addEventListener('click', () => {
+      panel.classList.remove('collapsed');
+      toggleBtn.style.display = 'none';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Hentikan animasi kamera jika user mulai drag manual
+    controls.addEventListener('start', () => { camLerp = null; });
+
+    // =========================================================================
+    // INISIALISASI & LOOP RENDER
+    // =========================================================================
+    rebuildRoom();
+    rebuildLouvers();
+    updateSunAndRays();
+    updateCalculations();
+    goToCamera('perspektif');
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (state.playing) {
+        state.jamFloat += dt * 1.15;
+        if (state.jamFloat > 17) state.jamFloat = 8;
+        const sl = document.getElementById('sl-jam');
+        sl.value = state.jamFloat.toFixed(2);
+        const hh = Math.floor(state.jamFloat);
+        const mm = Math.round((state.jamFloat % 1) * 60);
+        document.getElementById('val-jam').textContent = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')} WIB`;
+        updateSunAndRays();
+        updateCalculations();
+      }
+
+      if (camLerp) {
+        camera.position.lerp(camLerp.pos, 0.08);
+        controls.target.lerp(camLerp.tgt, 0.08);
+        if (camera.position.distanceTo(camLerp.pos) < 0.05 && controls.target.distanceTo(camLerp.tgt) < 0.05) {
+          camLerp = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
